@@ -138,6 +138,18 @@ Form-based equivalents also exist at `/player/create`, `/player/update`, `/playe
 - Python 3.11+
 - PostgreSQL
 
+### Database
+
+Before running the server, create the database in PostgreSQL:
+```bash
+psql -U postgres
+```
+
+Then inside psql:
+```sql
+CREATE DATABASE alchemist;
+\q
+```
 ### Installation
 
 ```bash
