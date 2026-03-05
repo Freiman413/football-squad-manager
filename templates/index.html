@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maccabi Puskas</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div>
+      <div class="club-name">Maccabi<br>Puskas</div>
+      <div class="club-sub">Game Performance &amp; Statistics</div>
+    </div>
+    <div class="season-badge">Season 2025 / 26</div>
+  </div>
+</header>
+
+<nav class="main-nav">
+  <a href="#squad"     class="nav-link">Squad</a>
+  <a href="#stats"     class="nav-link">Season Stats</a>
+  <a href="#top"       class="nav-link">Top Rated</a>
+  <a href="#roster"    class="nav-link">Match Roster</a>
+  <a href="#positions" class="nav-link">By Position</a>
+  <a href="#profile"   class="nav-link">Player Profile</a>
+  <a href="#manage"    class="nav-link">Manage</a>
+</nav>
+
+<div class="container">
+
+  {# ── Flash messages ── #}
+  {% if success %}
+  <div class="alert-success">✓ {{ success }}</div>
+  {% endif %}
+  {% if error %}
+  <div class="alert-error">⚠ {{ error }}</div>
+  {% endif %}
+
+  {# ════════════════════════════════════════════════════════════════════════
+     SQUAD
+     Data source : crud.get_all_players()
+     Keys        : id, first_name, last_name, position, age, fifa_rating
+  ════════════════════════════════════════════════════════════════════════ #}
+  <section id="squad">
+    <div class="section-title">Squad</div>
+    <div class="section-sub">All registered players</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>Player</th><th>Position</th><th>Age</th><th>OVR</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in players %}
+          <tr>
+            <td style="color:var(--muted)">{{ p.id }}</td>
+            <td><strong>{{ p.first_name }} {{ p.last_name }}</strong></td>
+            <td><span class="badge badge-muted">{{ p.position }}</span></td>
+            <td>{{ p.age }}</td>
+            <td>
+              <div class="rating-bar">
+                <div class="rating-track">
+                  <div class="rating-fill" style="width:{{ p.fifa_rating }}%"></div>
+                </div>
+                <div class="rating-num">{{ p.fifa_rating }}</div>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" style="color:var(--muted);text-align:center;padding:32px">
+              No players found.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {# ════════════════════════════════════════════════════════════════════════
+     SEASON STATISTICS
+     Data source : query.get_season_statistics()
+     Keys        : player_id, first_name, last_name, position,
+                   total_goals, total_assists, total_yellow_cards,
+                   total_red_cards, total_minutes
+  ════════════════════════════════════════════════════════════════════════ #}
+  <section id="stats">
+    <div class="section-title">Season Statistics</div>
+    <div class="section-sub">Aggregated performance across all matches</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Player</th><th>Position</th>
+            <th>Goals</th><th>Assists</th><th>G+A</th>
+            <th>Minutes</th><th>🟨</th><th>🟥</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in stats %}
+          <tr>
+            <td style="color:var(--muted)">{{ loop.index }}</td>
+            <td><strong>{{ r.first_name }} {{ r.last_name }}</strong></td>
+            <td><span class="badge badge-muted">{{ r.position }}</span></td>
+            <td><span class="badge badge-green">{{ r.total_goals }}</span></td>
+            <td>{{ r.total_assists }}</td>
+            <td style="color:var(--gold);font-family:'Bebas Neue',sans-serif;font-size:16px">
+              {{ r.total_goals + r.total_assists }}
+            </td>
+            <td>{{ r.total_minutes }}'</td>
+            <td>
+              {% if r.total_yellow_cards > 0 %}
+              <span class="badge badge-gold">{{ r.total_yellow_cards }}</span>
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              {% if r.total_red_cards > 0 %}
+              <span class="badge badge-red">{{ r.total_red_cards }}</span>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" style="color:var(--muted);text-align:center;padding:32px">
+              No statistics recorded yet.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  {# ════════════════════════════════════════════════════════════════════════
+     TOP RATED
+     Data source : query.get_top_rated_players(min_rating, limit)
+     Keys        : id, first_name, last_name, position, fifa_rating
+     GET params  : min_rating, limit  (also round-trips match_id & player_id)
+  ════════════════════════════════════════════════════════════════════════ #}
+  <section id="top">
+    <div class="section-title">Top Rated</div>
+    <div class="section-sub">Filter squad by minimum overall rating</div>
+    <form action="/" method="GET" class="controls">
+      {# Round-trip the other GET params so the page state is preserved #}
+      <input type="hidden" name="match_id"  value="{{ match_id  or '' }}">
+      <input type="hidden" name="player_id" value="{{ player_id or '' }}">
+      <div class="input-group">
+        <label>Min OVR</label>
+        <input type="number" name="min_rating" value="{{ min_rating }}" min="1" max="100">
+      </div>
+      <div class="input-group">
+        <label>Show</label>
+        <input type="number" name="limit" value="{{ limit }}" min="1" max="50">
+      </div>
+      <button type="submit" class="btn">Filter</button>
+    </form>
+    {% if top %}
+    <div class="table-wrap" style="margin-top:16px">
+      <table>
+        <thead>
+          <tr><th>Rank</th><th>Player</th><th>Position</th><th>OVR</th></tr>
+        </thead>
+        <tbody>
+          {% for p in top %}
+          <tr>
+            <td style="color:var(--muted);font-family:'Bebas Neue',sans-serif;font-size:18px">
+              {{ loop.index }}
+            </td>
+            <td><strong>{{ p.first_name }} {{ p.last_name }}</strong></td>
+            <td><span class="badge badge-muted">{{ p.position }}</span></td>
+            <td>
+              <div class="rating-bar">
+                <div class="rating-track">
+                  <div class="rating-fill" style="width:{{ p.fifa_rating }}%"></div>
+                </div>
+                <div class="rating-num">{{ p.fifa_rating }}</div>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+
+  {# ════════════════════════════════════════════════════════════════════════
+     MATCH ROSTER
+     Data source : query.get_match_roster(match_id)
+     Keys        : player_id, first_name, last_name, position, is_starter,
+                   minutes_played, goals, assists, yellow_cards, red_cards,
+                   opponent, match_date
+  ════════════════════════════════════════════════════════════════════════ #}
+  <section id="roster">
+    <div class="section-title">Match Roster</div>
+    <div class="section-sub">Select a fixture to view the full lineup</div>
+
+    <div class="match-pills">
+      {% for m in matches %}
+      <a href="/?match_id={{ m.id }}&min_rating={{ min_rating }}&limit={{ limit }}&player_id={{ player_id or '' }}#roster"
+         class="match-pill {% if match_id == m.id %}active{% endif %}">
+        Match #{{ m.id }} — {{ m.opponent }}
+      </a>
+      {% else %}
+      <div style="color:var(--muted); font-size: 14px; padding: 10px;">No fixtures recorded in database.</div>
+      {% endfor %}
+    </div>
+
+    {% if starters %}
+    <div class="subsection-label">Starting XI</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Player</th><th>Position</th><th>Min</th>
+            <th>Goals</th><th>Assists</th><th>G+A</th><th>🟨</th><th>🟥</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in starters %}
+          <tr>
+            <td><strong>{{ p.first_name }} {{ p.last_name }}</strong></td>
+            <td><span class="badge badge-muted">{{ p.position }}</span></td>
+            <td>{{ p.minutes_played }}'</td>
+            <td>
+              {% if p.goals > 0 %}
+              <span class="badge badge-green">{{ p.goals }}</span>
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ p.assists if p.assists > 0 else '—' }}</td>
+            <td style="color:var(--gold);font-family:'Bebas Neue',sans-serif;font-size:16px">
+              {{ p.goals + p.assists }}
+            </td>
+            <td>
+              {% if p.yellow_cards > 0 %}
+              <span class="badge badge-gold">{{ p.yellow_cards }}</span>
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              {% if p.red_cards > 0 %}
+              <span class="badge badge-red">{{ p.red_cards }}</span>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if subs %}
+    <div class="subsection-label" style="color:var(--muted);margin-top:24px">Substitutes</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Player</th><th>Position</th><th>Min</th>
+            <th>Goals</th><th>Assists</th><th>G+A</th><th>🟨</th><th>🟥</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in subs %}
+          <tr>
+            <td><strong>{{ p.first_name }} {{ p.last_name }}</strong></td>
+            <td><span class="badge badge-muted">{{ p.position }}</span></td>
+            <td>{{ p.minutes_played }}'</td>
+            <td>
+              {% if p.goals > 0 %}
+              <span class="badge badge-green">{{ p.goals }}</span>
+              {% else %}—{% endif %}
+            </td>
+            <td>{{ p.assists if p.assists > 0 else '—' }}</td>
+            <td style="color:var(--gold);font-family:'Bebas Neue',sans-serif;font-size:16px">
+              {{ p.goals + p.assists }}
+            </td>
+            <td>
+              {% if p.yellow_cards > 0 %}
+              <span class="badge badge-gold">{{ p.yellow_cards }}</span>
+              {% else %}—{% endif %}
+            </td>
+            <td>
+              {% if p.red_cards > 0 %}
+              <span class="badge badge-red">{{ p.red_cards }}</span>
+              {% else %}—{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    {% if match_id and not starters and not subs %}
+    <div class="empty">No lineup recorded for Match #{{ match_id }}. Use the Manage section to add appearances.</div>
+    {% endif %}
+  </section>
+
+  {# ════════════════════════════════════════════════════════════════════════
+     SQUAD BY POSITION
+     Data source : query.count_players_by_position()
+     Keys        : position, player_count
+     Extra ctx   : max_count  (used for bar-chart height scaling)
+  ════════════════════════════════════════════════════════════════════════ #}
+  <section id="positions">
+    <div class="section-title">Squad by Position</div>
+    <div class="section-sub">Formation depth across all roles (Hover to see players)</div>
+    <div class="pos-grid">
+      {% for d in positions %}
+      <div class="pos-card" style="position: relative; cursor: pointer;">
+        <div>
+          <div class="pos-label">{{ d.position }}</div>
+          <div class="pos-count">{{ d.player_count }}</div>
+        </div>
+        <div class="pos-bar-vert">
+          <div class="pos-bar-fill" style="height: calc({{ d.player_count }} / {{ max_count }} * 100%);"></div>
+        </div>
+
+        <div class="pos-tooltip">
+          <div class="tooltip-title">{{ d.position }} Players</div>
+          {% for p in players %}
+            {% if p.position == d.position %}
+              <div class="tooltip-player">
+                <span>{{ p.first_name }} {{ p.last_name }}</span>
+                <span class="tooltip-id">#{{ p.id }}</span>
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+  {# ════════════════════════════════════════════════════════════════════════
+     PLAYER PROFILE
+     Data source : query.get_player_full_profile(player_id)
+     Keys        : id, first_name, last_name, age, position, fifa_rating,
+                   height_cm, weight_kg, body_fat_pct  (None if no profile)
+     GET param   : player_id
+  ════════════════════════════════════════════════════════════════════════ #}
+  <section id="profile">
+    <div class="section-title">Player Profile</div>
+    <div class="section-sub">Full stats and physical data</div>
+    
+    <form action="/" method="GET" class="controls">
+      <input type="hidden" name="match_id" value="{{ match_id or '' }}">
+      <input type="hidden" name="min_rating" value="{{ min_rating }}">
+      <input type="hidden" name="limit" value="{{ limit }}">
+      <div class="input-group">
+        <label>Select Player</label>
+        <select name="player_id" required>
+          <option value="" disabled {% if not player_id %}selected{% endif %}>-- Choose a Player --</option>
+          {% for p in players %}
+          <option value="{{ p.id }}" {% if player_id == p.id %}selected{% endif %}>
+            {{ p.first_name }} {{ p.last_name }} (OVR: {{ p.fifa_rating }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn">Load</button>
+    </form>
+
+    {% if player %}
+    {% set p_stats = namespace(minutes=0, goals=0, assists=0, yellow=0, red=0) %}
+    {% for s in stats %}
+      {% if s.player_id == player.id %}
+        {% set p_stats.minutes = s.total_minutes %}
+        {% set p_stats.goals = s.total_goals %}
+        {% set p_stats.assists = s.total_assists %}
+        {% set p_stats.yellow = s.total_yellow_cards %}
+        {% set p_stats.red = s.total_red_cards %}
+      {% endif %}
+    {% endfor %}
+
+    <div class="profile-grid">
+      <div class="player-card profile-main">
+        <div class="card-pos">{{ player.position }} · ID {{ player.id }}</div>
+        <div class="card-name" style="font-size:42px">{{ player.first_name }} {{ player.last_name }}</div>
+        <div style="display:flex;gap:32px;margin-top:12px">
+          <div class="card-stat">Age<span>{{ player.age }}</span></div>
+          <div class="card-stat">OVR<span>{{ player.fifa_rating }}</span></div>
+        </div>
+      </div>
+
+      <div class="pos-card" style="grid-column: 1 / -1; display: flex; justify-content: space-around; padding: 24px; text-align: center;">
+        <div>
+          <div class="pos-label">Minutes</div>
+          <div class="pos-count" style="font-size: 32px;">{{ p_stats.minutes }}<small style="font-size:16px; color:var(--muted)">'</small></div>
+        </div>
+        <div>
+          <div class="pos-label">Goals</div>
+          <div class="pos-count" style="font-size: 32px;">{{ p_stats.goals }}</div>
+        </div>
+        <div>
+          <div class="pos-label">Assists</div>
+          <div class="pos-count" style="font-size: 32px;">{{ p_stats.assists }}</div>
+        </div>
+        <div>
+          <div class="pos-label">Yellow Cards</div>
+          <div class="pos-count" style="font-size: 32px; color: var(--gold-light);">{{ p_stats.yellow }}</div>
+        </div>
+        <div>
+          <div class="pos-label">Red Cards</div>
+          <div class="pos-count" style="font-size: 32px; color: #E06060;">{{ p_stats.red }}</div>
+        </div>
+      </div>
+
+      {% if player.height_cm %}
+      <div class="pos-card"><div><div class="pos-label">Height</div><div class="pos-count">{{ player.height_cm }}<small> cm</small></div></div></div>
+      <div class="pos-card"><div><div class="pos-label">Weight</div><div class="pos-count">{{ player.weight_kg }}<small> kg</small></div></div></div>
+      <div class="pos-card profile-fat">
+        <div class="pos-label">Body Fat</div>
+        <div style="display:flex;align-items:center;gap:16px;margin-top:8px">
+          <div class="pos-count">{{ player.body_fat_pct }}<small> %</small></div>
+          <div class="fat-track"><div class="fat-fill" style="width:{{ [player.body_fat_pct * 2, 100]|min|int }}%"></div></div>
+        </div>
+      </div>
+      {% else %}
+      <div class="pos-card" style="grid-column:1/-1;color:var(--muted);font-size:12px;letter-spacing:1px">No physical profile recorded.</div>
+      {% endif %}
+    </div>
+    {% elif player_id %}
+    <div class="empty">Player #{{ player_id }} not found.</div>
+    {% endif %}
+  </section>
+
+  {#════════════════════════════════════════════════════════════════════════
+     
+    MANAGE - CRUD
+
+  ════════════════════════════════════════════════════════════════════════ #}
+  <section id="manage">
+    <div class="section-title">Manage</div>
+    <div class="section-sub">Add, update or remove players, matches and appearances</div>
+
+    <div class="crud-grid">
+
+      {# ── Register Player ── #}
+      <div class="crud-card">
+        <div class="crud-card-title">Register Player</div>
+        <form action="/player/create" method="POST" class="crud-form">
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="input-group"><label>First Name</label><input type="text" name="first_name" required></div>
+            <div class="input-group"><label>Last Name</label><input type="text" name="last_name" required></div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="input-group"><label>Age</label><input type="number" name="age" min="18" required></div>
+            <div class="input-group"><label>OVR</label><input type="number" name="fifa_rating" min="1" max="100" required></div>
+          </div>
+          <div class="input-group">
+            <label>Position</label>
+            <select name="position" required>
+              <option value="GK">GK</option><option value="CB">CB</option><option value="RB">RB</option>
+              <option value="LB">LB</option><option value="CDM">CDM</option><option value="CM">CM</option>
+              <option value="CAM">CAM</option><option value="RW">RW</option><option value="LW">LW</option>
+              <option value="ST">ST</option>
+            </select>
+          </div>
+          <button type="submit" class="btn">Register</button>
+        </form>
+      </div>
+
+      {# ── Update Player ── #}
+      <div class="crud-card">
+        <div class="crud-card-title">Update Player</div>
+        <form action="/player/update" method="POST" class="crud-form">
+          <div class="input-group">
+            <label>Select Player</label>
+            <select name="player_id" required>
+              <option value="" disabled selected>-- Choose --</option>
+              {% for p in players %}
+              <option value="{{ p.id }}">{{ p.first_name }} {{ p.last_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="input-group"><label>New Age</label><input type="number" name="age"></div>
+            <div class="input-group"><label>New OVR</label><input type="number" name="fifa_rating"></div>
+          </div>
+          <div class="input-group">
+            <label>New Position</label>
+            <select name="position">
+              <option value="">-- No Change --</option>
+              <option value="GK">GK</option><option value="CB">CB</option><option value="RB">RB</option>
+              <option value="LB">LB</option><option value="CDM">CDM</option><option value="CM">CM</option>
+              <option value="CAM">CAM</option><option value="RW">RW</option><option value="LW">LW</option>
+              <option value="ST">ST</option>
+            </select>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+            <div class="input-group"><label>Height (cm)</label><input type="number" name="height_cm"></div>
+            <div class="input-group"><label>Weight (kg)</label><input type="number" name="weight_kg"></div>
+            <div class="input-group"><label>Fat (%)</label><input type="number" step="0.1" name="body_fat_pct"></div>
+          </div>
+          <button type="submit" class="btn">Update Profile</button>
+        </form>
+      </div>
+
+      {# ── Release Player ── #}
+      <div class="crud-card">
+        <div class="crud-card-title">Release Player</div>
+        <form action="/player/delete" method="POST" class="crud-form">
+          <div class="input-group">
+            <label>Select Player</label>
+            <select name="player_id" required>
+              <option value="" disabled selected>-- Choose --</option>
+              {% for p in players %}
+              <option value="{{ p.id }}">{{ p.first_name }} {{ p.last_name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <button type="submit" class="btn btn-danger" style="width:100%">Release</button>
+        </form>
+      </div>
+
+      {# ── Add Fixture ── #}
+      <div class="crud-card">
+        <div class="crud-card-title">Add Fixture</div>
+        <form action="/match/create" method="POST" class="crud-form">
+          <div class="input-group"><label>Opponent</label><input type="text" name="opponent" required></div>
+          <div class="input-group"><label>Match Date</label><input type="date" name="match_date" required></div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="input-group"><label>Scored</label><input type="number" name="our_goals" value="0"></div>
+            <div class="input-group"><label>Conceded</label><input type="number" name="opponent_goals" value="0"></div>
+          </div>
+          <button type="submit" class="btn">Add Fixture</button>
+        </form>
+      </div>
+
+      {# ── Log Appearance ── #}
+      <div class="crud-card">
+        <div class="crud-card-title">Log Appearance</div>
+        <form action="/match/appearance" method="POST" class="crud-form">
+          <div class="input-group">
+            <label>Player</label>
+            <select name="player_id" required>
+              {% for p in players %}<option value="{{ p.id }}">{{ p.first_name }} {{ p.last_name }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="input-group">
+            <label>Match</label>
+            <select name="match_id" required>
+              {% for m in matches %}<option value="{{ m.id }}">vs {{ m.opponent }} (#{{ m.id }})</option>{% endfor %}
+            </select>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+            <div class="input-group">
+                <label>Status</label>
+                <select name="is_starter">
+                    <option value="true">Starting XI</option>
+                    <option value="false">Substitute</option>
+                </select>
+            </div>
+            <div class="input-group"><label>Minutes</label><input type="number" name="minutes_played" value="90"></div>
+          </div>
+          <div style="display:grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+            <div class="input-group"><label>Goals</label><input type="number" name="goals" value="0"></div>
+            <div class="input-group"><label>Assists</label><input type="number" name="assists" value="0"></div>
+            <div class="input-group"><label>Yellow</label><input type="number" name="yellow_cards" value="0" max="2"></div>
+            <div class="input-group"><label>Red</label><input type="number" name="red_cards" value="0" max="1"></div>
+          </div>
+          <button type="submit" class="btn">Log Stats</button>
+        </form>
+      </div>
+    </div>
+  </section>
+
+      
