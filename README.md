@@ -168,7 +168,7 @@ Create a `.env` file in the project root:
 
 ```env
 DATABASE_URL=postgresql://user:password@localhost:5432/alchemist
-APP_NAME=Alchemist
+APP_NAME=Football Squad Manager
 HOST=127.0.0.1
 PORT=8000
 DEBUG=true
